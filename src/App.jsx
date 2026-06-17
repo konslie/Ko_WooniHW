@@ -19,6 +19,7 @@ function App() {
   const [loginEmail, setLoginEmail] = useState('');
   const [loginPassword, setLoginPassword] = useState('');
   const [isLoggingIn, setIsLoggingIn] = useState(false);
+  const loginRequestRef = useRef(0);
   const appRef = useRef(null);
 
   const fetchLogMap = async () => {
@@ -84,11 +85,26 @@ function App() {
       return;
     }
 
+    setIsAdmin(false);
+    setLoginPassword('');
     setLoginOpen(true);
+  };
+
+  const resetAdminAccess = () => {
+    loginRequestRef.current += 1;
+    setIsAdmin(false);
+    setLoginOpen(false);
+    setLoginPassword('');
+    setIsLoggingIn(false);
+    setIsBulkMode(false);
+    setSelectedDates([]);
+    setSelectedDay(null);
+    setModalOpen(false);
   };
 
   const handleLogin = async (event) => {
     event.preventDefault();
+    const requestId = loginRequestRef.current;
     setIsLoggingIn(true);
 
     const { error } = await supabase.auth.signInWithPassword({
@@ -96,11 +112,19 @@ function App() {
       password: loginPassword
     });
 
+    if (requestId !== loginRequestRef.current) {
+      if (!error) {
+        await supabase.auth.signOut();
+      }
+      return;
+    }
+
     setIsLoggingIn(false);
 
     if (error) {
       console.error('로그인 에러:', error);
       alert('로그인에 실패했습니다. 이메일과 비밀번호를 확인해주세요.');
+      resetAdminAccess();
     }
   };
 
@@ -139,18 +163,6 @@ function App() {
       return;
     }
 
-    const previousLogs = workLogs;
-
-    // 1. Optimistic UI update
-    setWorkLogs(prev => {
-      const newLogs = { ...prev };
-      dates.forEach(d => {
-        newLogs[d] = { startTime, endTime, isNoCare, memo };
-      });
-      return newLogs;
-    });
-
-    // 2. Save to Supabase (Upsert array)
     const payload = dates.map(d => ({
       date: d,
       is_no_care: isNoCare || false,
@@ -165,9 +177,16 @@ function App() {
       
     if (error) {
       console.error('Supabase DB 반영 에러:', error);
-      setWorkLogs(previousLogs);
       alert('데이터베이스 저장 중 오류가 발생했습니다.');
     } else {
+      setWorkLogs(prev => {
+        const newLogs = { ...prev };
+        dates.forEach(d => {
+          newLogs[d] = { startTime, endTime, isNoCare, memo };
+        });
+        return newLogs;
+      });
+
       if (isBulkMode) {
         setSelectedDates([]);
         setModalOpen(false);
@@ -181,24 +200,19 @@ function App() {
       return;
     }
 
-    const previousLogs = workLogs;
-
-    // 1. Optimistic UI Update
-    setWorkLogs(prev => {
-      const newLogs = { ...prev };
-      dates.forEach(d => {
-        delete newLogs[d];
-      });
-      return newLogs;
-    });
-
-    // 2. Delete from Supabase
     const { error } = await supabase.from('care_logs').delete().in('date', dates);
     if (error) {
       console.error('Supabase DB 삭제 에러:', error);
-      setWorkLogs(previousLogs);
       alert('데이터베이스 삭제 중 오류가 발생했습니다.');
     } else {
+      setWorkLogs(prev => {
+        const newLogs = { ...prev };
+        dates.forEach(d => {
+          delete newLogs[d];
+        });
+        return newLogs;
+      });
+
       if (isBulkMode) {
         setSelectedDates([]);
         setModalOpen(false);
@@ -296,7 +310,7 @@ function App() {
       />
 
       {loginOpen && (
-        <div className="login-overlay" onClick={() => setLoginOpen(false)}>
+        <div className="login-overlay" onClick={resetAdminAccess}>
           <form className="login-panel glass-panel" onSubmit={handleLogin} onClick={e => e.stopPropagation()}>
             <h3>관리자 로그인</h3>
             <input
@@ -316,7 +330,7 @@ function App() {
               required
             />
             <div className="login-actions">
-              <button type="button" onClick={() => setLoginOpen(false)}>취소</button>
+              <button type="button" onClick={resetAdminAccess}>취소</button>
               <button type="submit" disabled={isLoggingIn}>
                 {isLoggingIn ? '로그인 중...' : '로그인'}
               </button>
