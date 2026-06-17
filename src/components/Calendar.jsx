@@ -1,6 +1,6 @@
 import React from 'react';
 import { getCalendarDays } from '../utils/calendar';
-import { ChevronLeft, ChevronRight, Unlock, Share, CheckSquare } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Lock, Unlock, Share, CheckSquare } from 'lucide-react';
 import { addMonths, subMonths } from 'date-fns';
 import './Calendar.css';
 
@@ -30,7 +30,16 @@ export default function Calendar({ currentDate, setCurrentDate, onDateClick, wor
       <header className="calendar-header">
         <div className="header-left">
           <h2 style={{ userSelect: 'none' }}>
-            <span onClick={onAdminToggle} style={{ cursor: 'pointer' }}>🐯</span> 운이의 돌봄 달력 {isAdmin && <Unlock size={18} color="var(--accent-color)" style={{marginLeft: '4px'}} />} • {currentDate.getFullYear()}년 {currentDate.getMonth() + 1}월
+            <button
+              type="button"
+              className={`admin-toggle ${isAdmin ? 'active' : ''}`}
+              onClick={onAdminToggle}
+              title={isAdmin ? '관리자 모드 로그아웃' : '관리자 로그인'}
+            >
+              <span aria-hidden="true">🐯</span>
+              {isAdmin ? <Unlock size={16} /> : <Lock size={16} />}
+            </button>
+            운이의 돌봄 달력 • {currentDate.getFullYear()}년 {currentDate.getMonth() + 1}월
           </h2>
         </div>
         <div className="header-right">
@@ -91,7 +100,7 @@ export default function Calendar({ currentDate, setCurrentDate, onDateClick, wor
                     specialTypeLabel = parsed.special.type;
                     specialText = parsed.special.text;
                   }
-                } catch(e) {
+                } catch {
                   careReason = log.memo;
                 }
              } else if (log.memo.startsWith('[SPECIAL]')) {

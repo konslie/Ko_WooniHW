@@ -23,6 +23,27 @@
   font-weight: 700;
   color: var(--text-primary);
   white-space: nowrap;
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.admin-toggle {
+  border: none;
+  background: rgba(255, 255, 255, 0.55);
+  color: var(--text-secondary);
+  border-radius: var(--radius-full);
+  padding: 0.3rem 0.45rem;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.2rem;
+  cursor: pointer;
+  box-shadow: var(--shadow-sm);
+}
+
+.admin-toggle.active {
+  color: var(--accent-hover);
+  background: rgba(255, 255, 255, 0.9);
 }
 
 .today-button {

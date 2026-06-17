@@ -15,13 +15,13 @@ function App() {
   const [workLogs, setWorkLogs] = useState({});
   const [isAdmin, setIsAdmin] = useState(false);
   const [isSharing, setIsSharing] = useState(false);
+  const [loginOpen, setLoginOpen] = useState(false);
+  const [loginEmail, setLoginEmail] = useState('');
+  const [loginPassword, setLoginPassword] = useState('');
+  const [isLoggingIn, setIsLoggingIn] = useState(false);
   const appRef = useRef(null);
 
-  useEffect(() => {
-    fetchLogs();
-  }, []);
-
-  const fetchLogs = async () => {
+  const fetchLogMap = async () => {
     const { data, error } = await supabase.from('care_logs').select('*');
     if (!error && data) {
       const logsMap = {};
@@ -33,12 +33,75 @@ function App() {
           memo: item.memo
         };
       });
-      setWorkLogs(logsMap);
+      return logsMap;
     }
+    return null;
   };
 
-  const handleAdminToggle = () => {
-    setIsAdmin(!isAdmin);
+  useEffect(() => {
+    let ignore = false;
+
+    fetchLogMap().then(logsMap => {
+      if (!ignore && logsMap) {
+        setWorkLogs(logsMap);
+      }
+    });
+
+    return () => {
+      ignore = true;
+    };
+  }, []);
+
+  useEffect(() => {
+    supabase.auth.getSession().then(({ data }) => {
+      setIsAdmin(Boolean(data.session));
+    });
+
+    const { data: authListener } = supabase.auth.onAuthStateChange((_event, session) => {
+      setIsAdmin(Boolean(session));
+      if (session) {
+        setLoginOpen(false);
+        setLoginPassword('');
+      } else {
+        setIsBulkMode(false);
+        setSelectedDates([]);
+        setModalOpen(false);
+      }
+    });
+
+    return () => {
+      authListener.subscription.unsubscribe();
+    };
+  }, []);
+
+  const handleAdminToggle = async () => {
+    if (isAdmin) {
+      const { error } = await supabase.auth.signOut();
+      if (error) {
+        console.error('로그아웃 에러:', error);
+        alert('로그아웃 중 오류가 발생했습니다.');
+      }
+      return;
+    }
+
+    setLoginOpen(true);
+  };
+
+  const handleLogin = async (event) => {
+    event.preventDefault();
+    setIsLoggingIn(true);
+
+    const { error } = await supabase.auth.signInWithPassword({
+      email: loginEmail,
+      password: loginPassword
+    });
+
+    setIsLoggingIn(false);
+
+    if (error) {
+      console.error('로그인 에러:', error);
+      alert('로그인에 실패했습니다. 이메일과 비밀번호를 확인해주세요.');
+    }
   };
 
   const handleBulkToggle = () => {
@@ -71,6 +134,13 @@ function App() {
   };
 
   const handleSaveTime = async ({ dates, startTime, endTime, isNoCare, memo }) => {
+    if (!isAdmin) {
+      alert('로그인 후 저장할 수 있습니다.');
+      return;
+    }
+
+    const previousLogs = workLogs;
+
     // 1. Optimistic UI update
     setWorkLogs(prev => {
       const newLogs = { ...prev };
@@ -95,6 +165,7 @@ function App() {
       
     if (error) {
       console.error('Supabase DB 반영 에러:', error);
+      setWorkLogs(previousLogs);
       alert('데이터베이스 저장 중 오류가 발생했습니다.');
     } else {
       if (isBulkMode) {
@@ -105,6 +176,13 @@ function App() {
   };
 
   const handleDeleteTime = async (dates) => {
+    if (!isAdmin) {
+      alert('로그인 후 삭제할 수 있습니다.');
+      return;
+    }
+
+    const previousLogs = workLogs;
+
     // 1. Optimistic UI Update
     setWorkLogs(prev => {
       const newLogs = { ...prev };
@@ -118,6 +196,7 @@ function App() {
     const { error } = await supabase.from('care_logs').delete().in('date', dates);
     if (error) {
       console.error('Supabase DB 삭제 에러:', error);
+      setWorkLogs(previousLogs);
       alert('데이터베이스 삭제 중 오류가 발생했습니다.');
     } else {
       if (isBulkMode) {
@@ -215,6 +294,36 @@ function App() {
         onSave={handleSaveTime}
         onDelete={handleDeleteTime}
       />
+
+      {loginOpen && (
+        <div className="login-overlay" onClick={() => setLoginOpen(false)}>
+          <form className="login-panel glass-panel" onSubmit={handleLogin} onClick={e => e.stopPropagation()}>
+            <h3>관리자 로그인</h3>
+            <input
+              type="email"
+              placeholder="이메일"
+              value={loginEmail}
+              onChange={e => setLoginEmail(e.target.value)}
+              autoComplete="email"
+              required
+            />
+            <input
+              type="password"
+              placeholder="비밀번호"
+              value={loginPassword}
+              onChange={e => setLoginPassword(e.target.value)}
+              autoComplete="current-password"
+              required
+            />
+            <div className="login-actions">
+              <button type="button" onClick={() => setLoginOpen(false)}>취소</button>
+              <button type="submit" disabled={isLoggingIn}>
+                {isLoggingIn ? '로그인 중...' : '로그인'}
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
     </div>
   );
 }
