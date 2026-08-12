@@ -1,5 +1,10 @@
 # Memory
 
+## Session: 2026-08-12
+- **Current Progress**: Supabase 비밀번호 복구 링크의 `PASSWORD_RECOVERY` 이벤트를 처리하고 새 비밀번호 설정 화면을 추가.
+- **Technical Decisions**: 복구 세션에서 `supabase.auth.updateUser()`를 호출하고, 변경 완료 또는 취소 시 복구 URL을 정리한 뒤 로그아웃하도록 구현.
+- **Next Step**: Vercel 배포 후 복구 이메일을 다시 발송하여 실제 링크에서 비밀번호 변경 흐름 확인.
+
 ## Session: 2026-04-29
 - **Current Progress**: 다중 날짜 일괄 입력 기능(Bulk Input Mode) 개발 완료.
 - **Goal**: 여러 날짜를 선택하여 한 번의 조작으로 동일한 돌봄 시간이나 특이사항(체험학습 등)을 일괄 적용(upsert)하여 사용자의 반복 입력 피로도를 낮춤.

@@ -19,6 +19,10 @@ function App() {
   const [loginEmail, setLoginEmail] = useState('');
   const [loginPassword, setLoginPassword] = useState('');
   const [isLoggingIn, setIsLoggingIn] = useState(false);
+  const [isPasswordRecovery, setIsPasswordRecovery] = useState(false);
+  const [newPassword, setNewPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
+  const [isUpdatingPassword, setIsUpdatingPassword] = useState(false);
   const loginRequestRef = useRef(0);
   const appRef = useRef(null);
 
@@ -58,9 +62,13 @@ function App() {
       setIsAdmin(Boolean(data.session));
     });
 
-    const { data: authListener } = supabase.auth.onAuthStateChange((_event, session) => {
+    const { data: authListener } = supabase.auth.onAuthStateChange((event, session) => {
       setIsAdmin(Boolean(session));
-      if (session) {
+      if (event === 'PASSWORD_RECOVERY') {
+        setIsPasswordRecovery(true);
+        setLoginOpen(false);
+        setLoginPassword('');
+      } else if (session) {
         setLoginOpen(false);
         setLoginPassword('');
       } else {
@@ -126,6 +134,40 @@ function App() {
       alert('로그인에 실패했습니다. 이메일과 비밀번호를 확인해주세요.');
       resetAdminAccess();
     }
+  };
+
+  const handlePasswordUpdate = async (event) => {
+    event.preventDefault();
+
+    if (newPassword !== confirmPassword) {
+      alert('새 비밀번호가 서로 일치하지 않습니다.');
+      return;
+    }
+
+    setIsUpdatingPassword(true);
+    const { error } = await supabase.auth.updateUser({ password: newPassword });
+    setIsUpdatingPassword(false);
+
+    if (error) {
+      console.error('비밀번호 변경 에러:', error);
+      alert(`비밀번호 변경에 실패했습니다: ${error.message}`);
+      return;
+    }
+
+    setIsPasswordRecovery(false);
+    setNewPassword('');
+    setConfirmPassword('');
+    window.history.replaceState({}, document.title, window.location.pathname);
+    await supabase.auth.signOut();
+    alert('비밀번호가 변경되었습니다. 새 비밀번호로 다시 로그인해주세요.');
+  };
+
+  const handleRecoveryCancel = async () => {
+    setIsPasswordRecovery(false);
+    setNewPassword('');
+    setConfirmPassword('');
+    window.history.replaceState({}, document.title, window.location.pathname);
+    await supabase.auth.signOut();
   };
 
   const handleBulkToggle = () => {
@@ -333,6 +375,37 @@ function App() {
               <button type="button" onClick={resetAdminAccess}>취소</button>
               <button type="submit" disabled={isLoggingIn}>
                 {isLoggingIn ? '로그인 중...' : '로그인'}
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+
+      {isPasswordRecovery && (
+        <div className="login-overlay">
+          <form className="login-panel glass-panel" onSubmit={handlePasswordUpdate}>
+            <h3>새 비밀번호 설정</h3>
+            <p className="login-description">앞으로 관리자 로그인에 사용할 새 비밀번호를 입력해주세요.</p>
+            <input
+              type="password"
+              placeholder="새 비밀번호"
+              value={newPassword}
+              onChange={e => setNewPassword(e.target.value)}
+              autoComplete="new-password"
+              required
+            />
+            <input
+              type="password"
+              placeholder="새 비밀번호 확인"
+              value={confirmPassword}
+              onChange={e => setConfirmPassword(e.target.value)}
+              autoComplete="new-password"
+              required
+            />
+            <div className="login-actions">
+              <button type="button" onClick={handleRecoveryCancel}>취소</button>
+              <button type="submit" disabled={isUpdatingPassword}>
+                {isUpdatingPassword ? '변경 중...' : '비밀번호 변경'}
               </button>
             </div>
           </form>
